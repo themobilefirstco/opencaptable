@@ -24,7 +24,7 @@ that company, and tools reject arguments they do not declare (there is no compan
 | Revoke | "Revoke", or `... agent-token.mjs revoke <name>` |
 | See tokens, modes, last client | `/admin` → Company → Connected agents, or `... agent-token.mjs list` |
 
-### Tools (32)
+### Tools (34)
 
 | Tool | Scope | What it does |
 |---|---|---|
@@ -33,7 +33,7 @@ that company, and tools reject arguments they do not declare (there is no compan
 | `list_holders` | read | All profiles with the same share figures as `get_holder` |
 | `get_company_facts` | read | Facts in effect with provenance; `default_vesting` says "not recorded" when none is; `include_history` for every row |
 | `get_audit_log` | read | Writes (before/after, `via`, `approved_by`, `document_id`) and drafts (status, proposer, client, decider), newest first. `include_drafts: false` for writes only |
-| `search_documents` | read | Find documents by text, folder, grant or holder. Archived documents only with `include_archived: true` |
+| `search_documents` | read | Find documents by text, folder, grant, holder or shareholder account (`account_number`). Archived documents only with `include_archived: true` |
 | `get_document` | read | Metadata, links, versions, and a 2-minute download URL |
 | `list_pending_changes` | read | The approval inbox (`pending`) or decided changes (`history`) |
 | `get_change` | read | One proposed change: preview, status, the admin's note, the result |
@@ -48,7 +48,7 @@ that company, and tools reject arguments they do not declare (there is no compan
 | `record_exercise` | write | Shares exercised and/or lapsed. Totals per grant, not increments. Clears a pending exercise |
 | `set_pending_exercise` | write | Shares committed to exercise, proof not yet on file. `pending_shares: 0` clears it |
 | `set_company_fact` | write | New dated fact: price, FMV, valuation, FD shares, pool, vesting, strike tiers, rounds, scenarios |
-| `link_document` | write | Attach a stored document to a grant, a holder or a company fact |
+| `link_document` | write | Attach a stored document to a grant, a holder, a company fact or a shareholder account (`account_number`; admins only see it, not the account's holder) |
 | `attach_document` | write | Upload a file (base64, max 3 MB inline). In approval mode the upload is a draft too, see below |
 | `import_grant` | write | One holder + grant in one change (adds the holder if new). **Always a draft**, whatever the mode |
 | `import_cap_table` | write | A whole .xlsx / .csv / PDF: stores the file, one `import_grant` draft per row, totals. **Always drafts** |
@@ -56,6 +56,8 @@ that company, and tools reject arguments they do not declare (there is no compan
 | `list_register_operations` | read | Posted register movements in order, with their lines |
 | `check_register_import` | read | Dry run of a register import: what would be created, problems with keys and options, differences, the register after. Writes nothing |
 | `import_register` | write | Publish a checked register import in one transaction, or nothing. Same arguments as the check, plus `reason` |
+| `set_holder_group` | write | Classify a register account (`account_number` or `source_id`) as `founder`, `investor`, `employee` or `other` (`null` clears). Groups the company overview's ownership |
+| `set_grant_vesting` | write | Record a register grant's vesting terms (`operation_number`, holder or `line_no`, `vesting_start_date`, `cliff_months`, `total_months`, and `vesting_end_date` when the holder left: vesting stops on that date). A new call replaces the terms in force; history is kept |
 | `search_knowledge` | read | Curated equity resources from opencaptable.dev. See [Knowledge base tools](#knowledge-base-tools) |
 | `get_rules` | read | US or France equity rules from opencaptable.dev |
 | `get_benchmarks` | read | Market benchmarks (pool size, grant sizes, ...) from opencaptable.dev |
@@ -329,7 +331,7 @@ Three read tools answer background questions from the public knowledge base on
    ▼
  /api/mcp (JSON-RPC)                      /api/agent/[tool] (REST)
    └──────────────► lib/agent/auth.ts   token → identity {actor, scopes, mode, via}
-                    lib/agent/tools.ts  validation + the 32 tools
+                    lib/agent/tools.ts  validation + the 34 tools
                           │
               mode = approval ──► lib/agent/approvals.ts  dry run → pending_changes
               mode = live     ──► write with updated_by / changed_via / approved_by / document_id
