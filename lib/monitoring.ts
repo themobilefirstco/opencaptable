@@ -67,3 +67,11 @@ export function alertText(e: ErrorInput, fp: string, release: string | null): st
     .filter(Boolean)
     .join("\n");
 }
+
+/**
+ * A rate limit the app answered on purpose (HTTP 429, e.g. "[create company] 429 Too many requests"):
+ * recorded in app_errors like any error, but never emailed. It is the app protecting itself, not a bug.
+ */
+export function isRateLimitHit(message: string): boolean {
+  return /^(\[[^\]]*\] )?429\b/.test(message);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertText, cleanErrorInput, fingerprint, scrub } from "./monitoring";
+import { alertText, cleanErrorInput, fingerprint, scrub, isRateLimitHit } from "./monitoring";
 
 describe("scrub", () => {
   it("removes emails, agent tokens, keys, JWTs and sign-in tokens in URLs", () => {
@@ -50,5 +50,19 @@ describe("alertText", () => {
     expect(t.split("\n")[0]).toBe("New server error on OpenCaptable");
     expect(t).toContain("Path: GET /dashboard");
     expect(t).toContain("Fingerprint: abcd1234");
+  });
+});
+
+describe("isRateLimitHit", () => {
+  it("matches a 429 the app answered, with or without a context", () => {
+    expect(isRateLimitHit("[create company] 429 Too many requests. Try again later.")).toBe(true);
+    expect(isRateLimitHit("[invitation accept] 429 Too many requests")).toBe(true);
+    expect(isRateLimitHit("429 Too many requests")).toBe(true);
+  });
+  it("leaves real errors alone", () => {
+    expect(isRateLimitHit("[create company] 500 Internal error")).toBe(false);
+    expect(isRateLimitHit("[onboarding import] Row 429 has no email")).toBe(false);
+    expect(isRateLimitHit("TypeError: x is undefined")).toBe(false);
+    expect(isRateLimitHit("[mfa totp] 4290 something")).toBe(false);
   });
 });

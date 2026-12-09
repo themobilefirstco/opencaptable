@@ -5,7 +5,7 @@ import "server-only";
 //   - a JSON POST { text } to ALERT_WEBHOOK_URL (Slack incoming webhook format) when set.
 // Never throws: monitoring must not break the request it reports on.
 import { createAdminClient } from "@/lib/supabase/admin";
-import { alertText, fingerprint, type ErrorInput } from "./monitoring";
+import { alertText, fingerprint, isRateLimitHit, type ErrorInput } from "./monitoring";
 
 const release = () => process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null;
 
@@ -42,7 +42,8 @@ export async function recordError(e: ErrorInput): Promise<void> {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { count } = await db.from("app_errors").select("id", { count: "exact", head: true }).eq("fingerprint", fp).gte("created_at", since);
     const isNew = (count ?? 0) === 0;
-    const alerted = isNew ? await sendAlert(alertText(e, fp, release())) : false;
+    // Rate limits are expected answers: kept in app_errors, never emailed.
+    const alerted = isNew && !isRateLimitHit(e.message) ? await sendAlert(alertText(e, fp, release())) : false;
     await db.from("app_errors").insert({
       source: e.source,
       fingerprint: fp,
