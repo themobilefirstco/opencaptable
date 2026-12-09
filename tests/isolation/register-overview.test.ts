@@ -190,7 +190,7 @@ describe("agent tools: set_holder_group and set_grant_vesting", () => {
     expect(rows!.every((r) => r.company_id === company && r.created_by.startsWith("agent:"))).toBe(true);
     const list = await mcp(t.live, "list_register_operations", { from_number: grantOp, limit: 1 });
     expect(list.json.operations[0].lines).toEqual([
-      expect.objectContaining({ line_no: 1, pool_effect: "grant", vesting: { vesting_start_date: "2024-04-01", cliff_months: 0, total_months: 36 } }),
+      expect.objectContaining({ line_no: 1, pool_effect: "grant", vesting: { vesting_start_date: "2024-04-01", cliff_months: 0, total_months: 36, vesting_end_date: null } }),
       expect.objectContaining({ line_no: 2, pool_effect: "grant", vesting: null }),
     ]);
   });
