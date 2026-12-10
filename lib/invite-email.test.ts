@@ -312,7 +312,9 @@ describe("invite email paths", () => {
   it("no other code path asks Supabase or Resend to email someone", () => {
     const allowed: Record<string, string[]> = {
       signInWithOtp: ["lib/magic-link.server.ts"],
-      "api.resend.com": ["lib/monitoring.server.ts"],
+      // Operator alerts, and the setup reminders to a company's own owners / admins (opt-out link,
+      // lib/reminders/run.server.ts): never an invite, never someone outside the company.
+      "api.resend.com": ["lib/monitoring.server.ts", "lib/reminders/send.server.ts"],
       inviteUserByEmail: [],
       resetPasswordForEmail: [],
       generateLink: [],

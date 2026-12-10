@@ -45,6 +45,10 @@ export const ENV_VARS: readonly EnvVar[] = [
   { name: "ALERT_EMAIL", scope: "optional", description: "Monitoring: who receives error alerts, comma-separated." },
   { name: "ALERT_FROM", scope: "optional", description: "Monitoring: sender of error alerts." },
   { name: "ALERT_WEBHOOK_URL", scope: "optional", description: "Monitoring: Slack-style incoming webhook for error alerts." },
+  { name: "REMINDERS_ENABLED", scope: "hosted", description: "true: the daily cron /api/cron/reminders emails founders stuck at a setup step (Resend). Anything else: dry run, nothing sent." },
+  { name: "REMINDER_REPLY_TO", scope: "hosted", description: "Reply-To of setup reminders. Set: the emails add a 'reply if you're stuck' line." },
+  { name: "REMINDERS_MAX_PER_RUN", scope: "hosted", description: "Most reminder emails per daily run (1 to 200). Default 50." },
+  { name: "MAILPIT_API_URL", scope: "optional", description: "Local tests only: send reminder emails to the local stack's Mailpit instead of Resend. Ignored on Vercel production." },
 ];
 
 export const REQUIRED_ENV = ENV_VARS.filter((v) => v.scope === "required").map((v) => v.name);

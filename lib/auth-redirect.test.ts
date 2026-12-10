@@ -105,9 +105,9 @@ describe("misc", () => {
     expect(isSessionCookie("oct_company")).toBe(false);
   });
   it("onboarding labels are 1 to 3, second factor last (second factor later)", () => {
-    expect(onboardingStepLabel("company")).toBe("Step 1 of 3: your company");
-    expect(onboardingStepLabel("import")).toBe("Step 2 of 3: import");
-    expect(onboardingStepLabel("secure")).toBe("Step 3 of 3: secure your account");
+    expect(onboardingStepLabel("company")).toBe("Step 1 of 5: your company");
+    expect(onboardingStepLabel("import")).toBe("Step 2 of 5: import");
+    expect(onboardingStepLabel("secure")).toBe("Step 3 of 5: secure your account");
   });
 });
 

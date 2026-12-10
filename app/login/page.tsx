@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ThemeToggle } from "@/components/theme-toggle";
 import { appConfig } from "@/lib/app-config";
 import { BrandMark } from "@/components/brand-mark";
-import { isHostedMode } from "@/lib/tenant";
+import { getSessionUser, isHostedMode } from "@/lib/tenant";
+import { redirect } from "next/navigation";
 
 function safeNext(raw: string | undefined): string {
   return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
@@ -12,6 +13,8 @@ function safeNext(raw: string | undefined): string {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const params = await searchParams;
+  // Already signed in and sent here with a destination (a reminder email's button): go straight there.
+  if (params.next && !params.error && (await getSessionUser())) redirect(safeNext(params.next));
   const hosted = isHostedMode();
   return (
     <main className="min-h-screen bg-background flex items-center justify-center p-4">

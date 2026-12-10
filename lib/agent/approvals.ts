@@ -4,6 +4,10 @@ import type { DbPendingChange, Json } from "@/lib/database.types";
 import type { AgentIdentity } from "./auth";
 import { dbFail } from "./tool-error";
 import { Staged, ToolError, findTool, runInTenant, type ChangePreview, type ToolContext } from "./tools";
+import { SAMPLE_VIA } from "@/lib/import/sample";
+
+/** Why a sample draft cannot be applied (shown in the inbox). */
+export const SAMPLE_APPLY_REFUSED = "Sample data is fictional and cannot be applied. Discard the sample, then import your own file.";
 
 // Approval inbox. An agent token in "approval" mode never writes equity directly: each write tool
 // call is dry-run (validated, before/after computed) and stored as a pending change. An admin then
@@ -127,6 +131,13 @@ function agentFromChange(change: DbPendingChange): AgentIdentity {
 export async function applyChange(companyId: string, id: string, adminActor: string): Promise<DbPendingChange> {
   const db = tenantDb(companyId);
   await expireOldChanges(companyId);
+
+  // The fictional sample (lib/import/sample.ts) is never applied, by anyone, through any path: it
+  // stays pending until discarded.
+  const { data: origin, error: originErr } = await db.from("pending_changes").select("proposed_via").eq("id", id).maybeSingle();
+  if (originErr) throw dbFail(originErr);
+  if ((origin as { proposed_via: string | null } | null)?.proposed_via === SAMPLE_VIA)
+    throw new ToolError(SAMPLE_APPLY_REFUSED, "conflict");
 
   // Claim it: only one admin can apply, and only while pending. Scoped: another company's id matches nothing.
   const { data: claimed, error: claimErr } = await db

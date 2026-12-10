@@ -6,6 +6,10 @@ import { CreateCompanyForm } from "./create-company-form";
 import { invitationsPath, onboardingStepLabel, ONBOARDING_STEPS } from "@/lib/auth-redirect";
 import { onboardingAccessFor } from "@/lib/onboarding.server";
 import { recordOnboardingEvent } from "@/lib/onboarding-events.server";
+import { loadSetupFacts } from "@/lib/setup/state.server";
+import { setupChecklist } from "@/lib/setup/checklist";
+import { SetupChecklistCard } from "@/components/setup/setup-checklist";
+import { ImportOptions } from "@/components/setup/import-options";
 
 export const dynamic = "force-dynamic";
 
@@ -36,22 +40,33 @@ export default async function OnboardingPage() {
   if (access === "step_up") redirect(ctx.mfaEnrolled ? "/mfa?next=%2Fonboarding" : "/mfa?next=%2Fadmin");
   await recordOnboardingEvent({ userId: ctx.user.id, companyId: ctx.companyId, step: "onboarding_viewed" });
 
+  const facts = await loadSetupFacts(ctx);
+  const checklist = facts ? setupChecklist(facts) : null;
+  const nextStep = checklist?.next?.id ?? "import";
+  const importDone = checklist ? checklist.steps[1].status === "done" : false;
+
   return (
-    <Shell step="import" title={`Import ${ctx.company.short_name}'s cap table`} description="Every row becomes a draft. Nothing is live until you review the totals and apply.">
-      <div className="space-y-3">
-        <Link href="/onboarding/import" className="block rounded-md border p-4 hover:bg-muted">
-          <p className="font-medium">Upload a spreadsheet or grant letters</p>
-          <p className="text-sm text-muted-foreground">.xlsx, .csv (columns mapped for you) or PDF grant letters (read by AI)</p>
-        </Link>
-        <Link href={access === "deferred" ? "/mfa?next=%2Fadmin&from=onboarding" : "/admin"} className="block rounded-md border p-4 hover:bg-muted">
-          <p className="font-medium">Skip: go to the admin</p>
-          <p className="text-sm text-muted-foreground">
-            Add people by hand, connect an AI agent over MCP, invite your team.
-            {access === "deferred" ? " You add a second factor first." : ""}
-          </p>
-        </Link>
+    <main className="min-h-screen bg-background px-4 py-10 sm:py-16">
+      <div className="mx-auto w-full max-w-xl space-y-5">
+        <p className="text-xs text-muted-foreground">{checklist?.complete ? "Setup complete" : onboardingStepLabel(nextStep)}</p>
+        {checklist && <SetupChecklistCard companyId={ctx.companyId} companyName={ctx.company.short_name} checklist={checklist} sampleDrafts={facts?.sampleDrafts ?? 0} />}
+        {!importDone && (
+          <section aria-label="Import" className="space-y-3">
+            <h2 className="text-sm font-medium text-foreground">Import {ctx.company.short_name}&apos;s cap table</h2>
+            <p className="text-sm text-muted-foreground">Every row becomes a draft. Nothing is live until you review the totals and apply.</p>
+            <ImportOptions />
+          </section>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-xs text-muted-foreground">
+          <Link href={access === "deferred" ? "/mfa?next=%2Fadmin&from=onboarding" : "/admin"} className="hover:text-foreground hover:underline">
+            Skip: go to the admin{access === "deferred" ? " (you add a second factor first)" : ""}
+          </Link>
+          <a href="/logout" className="hover:text-foreground hover:underline">
+            Sign out
+          </a>
+        </div>
       </div>
-    </Shell>
+    </main>
   );
 }
 

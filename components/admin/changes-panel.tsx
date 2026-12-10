@@ -12,6 +12,9 @@ import type { TerminationImpact } from "@/lib/allocations";
 import { actorLabel, viaLabel } from "@/lib/activity";
 import { EMPTY_REFS, formatChange, humanizeChange, humanizeText, type ChangeRefs, type FormattedChange, type ValueFormat } from "@/lib/change-format";
 import { formatDateOnly, formatDateTime } from "@/lib/date-only";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SAMPLE_VIA } from "@/lib/import/sample";
+import { SampleTag } from "@/components/setup/setup-checklist";
 
 interface Preview {
   summary?: string;
@@ -302,13 +305,17 @@ export function ChangesPanel({ onCountChange, onApplied }: { onCountChange: (n: 
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : changes.length === 0 ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">
-            {error
-              ? "Could not load the list."
-              : pending
-                ? "No records yet. When a connected AI app drafts a change, it shows up here for review."
-                : "No decided changes yet."}
-          </div>
+          error ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">Could not load the list.</div>
+          ) : pending ? (
+            <EmptyState
+              title="Nothing to review"
+              body="Import a file and every row lands here as a draft. A connected AI app's changes wait here too."
+              action={{ href: "/onboarding/import", label: "Import your cap table" }}
+            />
+          ) : (
+            <div className="py-8 text-center text-sm text-muted-foreground">No decided changes yet.</div>
+          )
         ) : (
           <div className="divide-y divide-border rounded-lg border">
             {changes.map((c) => {
@@ -329,7 +336,10 @@ export function ChangesPanel({ onCountChange, onApplied }: { onCountChange: (n: 
                     <button className="flex-1 min-w-0 text-left flex items-start gap-3" onClick={() => setOpen(isOpen ? null : c.id)}>
                       {isOpen ? <ChevronDown className="h-4 w-4 mt-0.5 shrink-0" /> : <ChevronRight className="h-4 w-4 mt-0.5 shrink-0" />}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground">{c.summary}</p>
+                        <p className="text-sm font-medium text-foreground">
+                          {c.proposed_via === SAMPLE_VIA && <SampleTag className="mr-2 align-middle" />}
+                          {c.summary}
+                        </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           Drafted by {actorLabel(c.proposed_by)} {viaLabel(c.proposed_via) ?? ""} · {when(c.created_at)}
                           {c.status === "pending"

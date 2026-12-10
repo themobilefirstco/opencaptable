@@ -40,6 +40,8 @@ interface DashboardClientProps {
   companyGrantCount?: number | null;
   /** Owner/admin with no second factor yet, company still empty: the import (drafts only) is open. */
   importOpen?: boolean;
+  /** "Finish setting up" (owners / admins of a company not set up yet), rendered by the server. */
+  setupCard?: React.ReactNode;
   /** Admins with the second factor done, when the company has a register: computed on the server. */
   overview?: CompanyOverview | null;
 }
@@ -72,6 +74,7 @@ export function DashboardClient({
   documents = [],
   companyGrantCount = null,
   importOpen = false,
+  setupCard = null,
   overview = null,
 }: DashboardClientProps) {
   const brand = useBrand();
@@ -208,7 +211,8 @@ export function DashboardClient({
       <main className="min-h-screen bg-background">
         <DashboardHeader user={user} profile={profile} isFromUrl={false} />
         <div className="container mx-auto px-4 py-6">
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-3xl space-y-6">
+            {setupCard}
             <CompanyOverviewSection overview={overview} />
           </div>
         </div>
@@ -265,6 +269,9 @@ export function DashboardClient({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
             >
+              {setupCard && emptyState.kind !== "holder-empty" ? (
+                setupCard
+              ) : (
               <Card>
                 {emptyState.kind === "holder-empty" ? (
                   <>
@@ -334,6 +341,7 @@ export function DashboardClient({
                   </>
                 )}
               </Card>
+              )}
             </motion.div>
 
             <motion.p
@@ -372,6 +380,7 @@ export function DashboardClient({
 
       <div className="container mx-auto px-4 py-6">
         <div className="space-y-6">
+          {!isFromUrl && setupCard}
           {overview && !isFromUrl && <CompanyOverviewSection overview={overview} />}
 
           <HeroSummary calculations={calculations} totalShares={calculations.totalShares} />

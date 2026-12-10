@@ -32,6 +32,8 @@ import {
 import { TotalsMismatch, ocfDraft, ocfPreview, parseOcfStagingHandle } from "@/lib/import/ocf.server";
 import { recordOnboardingEvent } from "@/lib/onboarding-events.server";
 import { SECOND_FACTOR_PROMPT } from "@/lib/auth-redirect";
+import { SAMPLE_FILE_NAME, SAMPLE_VIA } from "@/lib/import/sample";
+import { isSampleStaging } from "@/lib/import/sample.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -80,20 +82,24 @@ export async function POST(request: Request) {
   // Vesting for rows with no vesting columns, chosen in the preview (preselected template).
   const vestingTemplate = importVestingChoice(body.vestingTemplate);
   const expectedTotal = typeof body.expectedTotal === "number" && Number.isInteger(body.expectedTotal) ? body.expectedTotal : null;
+  // The unchanged fictional sample (lib/import/sample.ts): its drafts are labelled SAMPLE, can never
+  // be applied, and cite no stored document.
+  const sample = isSampleStaging(staging);
 
   try {
     if (body.action === "preview") {
       const r = await sheetRows(db, await source(), { sheet: typeof body.sheet === "string" ? body.sheet : null, mapping: mappingArg(body.mapping), defaultType, expectedTotal, vestingTemplate });
-      return NextResponse.json({ rows: r.rows, totals: r.totals, mapping: r.mapping, strikeNote: r.strikeNote });
+      return NextResponse.json({ rows: r.rows, totals: r.totals, mapping: r.mapping, strikeNote: r.strikeNote, sample });
     }
     if (body.action === "draft") {
       const limited = await limitOr429(`import-draft:${auth.ctx.companyId}`, 30, 3600);
       if (limited) return limited;
-      const imp = { db, actor: auth.actor, via: "onboarding" };
+      const imp = { db, actor: auth.actor, via: sample ? SAMPLE_VIA : "onboarding" };
       const src = await source();
       // Registered as a document only now, right before the drafts that cite it (and only when at
       // least one row can be drafted). The drafts cite the name just uploaded.
       const registerDoc = async (rows: { problems: string[] }[]) => {
+        if (sample) return { id: "", file_name: SAMPLE_FILE_NAME };
         if (!rows.some((r) => r.problems.length === 0)) return { id: "", file_name: src.fileName };
         const doc = await storeImportFile(imp, src.fileName, src.bytes);
         return { id: doc.id, file_name: src.fileName };
@@ -108,10 +114,10 @@ export async function POST(request: Request) {
           : null;
       if (Array.isArray(body.rows)) {
         const r = await checkRows(db, rowsFromInput(body.rows), null, expectedTotal, sha256Hex(src.bytes), { vestingTemplate });
-        return blocked(r.totals) ?? drafted(auth, await draftRows(imp, await registerDoc(r.rows), r.rows, r.totals, { vestingTemplate }));
+        return blocked(r.totals) ?? drafted(auth, await draftRows(imp, await registerDoc(r.rows), r.rows, r.totals, { vestingTemplate }), sample);
       }
       const r = await sheetRows(db, src, { sheet: typeof body.sheet === "string" ? body.sheet : null, mapping: mappingArg(body.mapping), defaultType, expectedTotal, vestingTemplate });
-      return blocked(r.totals) ?? drafted(auth, await draftRows(imp, await registerDoc(r.rows), r.rows, r.totals, { vestingTemplate }));
+      return blocked(r.totals) ?? drafted(auth, await draftRows(imp, await registerDoc(r.rows), r.rows, r.totals, { vestingTemplate }), sample);
     }
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (e) {
@@ -125,9 +131,14 @@ export async function POST(request: Request) {
 type Caller = { ctx: { db: Parameters<typeof ocfPreview>[0]; companyId: string }; user: { id: string }; actor: string; deferred: boolean };
 
 /** Drafts created: record the funnel step; tell a caller without a second factor what comes next. */
-async function drafted<T extends { drafted: unknown[] }>(auth: Caller, result: T) {
-  await recordOnboardingEvent({ userId: auth.user.id, companyId: auth.ctx.companyId, step: "drafts_created", detail: `${result.drafted.length} drafts` });
-  return NextResponse.json({ ...result, secondFactorRequired: auth.deferred });
+async function drafted<T extends { drafted: unknown[] }>(auth: Caller, result: T, sample = false) {
+  await recordOnboardingEvent({
+    userId: auth.user.id,
+    companyId: auth.ctx.companyId,
+    step: "drafts_created",
+    detail: `${result.drafted.length} ${sample ? "sample " : ""}drafts`,
+  });
+  return NextResponse.json({ ...result, sample, secondFactorRequired: auth.deferred });
 }
 
 async function ocfAction(body: Record<string, unknown>, handle: string, auth: Caller) {

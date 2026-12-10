@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useBrand } from "@/components/company-brand";
 import { formatDateTime } from "@/lib/date-only";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks/catalog";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface EndpointRow {
   id: string;
@@ -139,7 +140,10 @@ export function WebhooksPanel() {
           {!loaded ? (
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : endpoints.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No webhook yet.</p>
+            <EmptyState
+              title="No webhook yet"
+              body="Optional. Add an endpoint above to get a signed POST each time a grant or a draft changes."
+            />
           ) : (
             <ul className="space-y-3">
               {endpoints.map((w) => (

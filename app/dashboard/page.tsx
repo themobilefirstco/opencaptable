@@ -8,6 +8,8 @@ import { companyGrantCount, pageContext, viewerFor } from "@/lib/viewer.server";
 import { onboardingAccessFor } from "@/lib/onboarding.server";
 import { brandFor } from "@/lib/brand.server";
 import { loadCompanyOverview } from "@/lib/register/overview.server";
+import { setupChecklistFor } from "@/lib/setup/state.server";
+import { SetupChecklistCard } from "@/components/setup/setup-checklist";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +49,13 @@ export default async function DashboardPage({
   // has not enrolled a second factor yet may still import drafts while the company is empty.
   // The company overview is whole-company data: computed here, for admins with the second factor
   // done (ctx.isAdmin) only; null for everyone else.
-  const [documents, grantCount, access, overview] = await Promise.all([
+  // The setup checklist (owners / admins, hosted): step facts and the founder's own draft count only.
+  const [documents, grantCount, access, overview, setup] = await Promise.all([
     getHolderDocuments(ctx.companyId, ctx.user.id),
     companyGrantCount(ctx),
     ctx.mfaRequired ? onboardingAccessFor(ctx) : Promise.resolve(null),
     ctx.isAdmin ? loadCompanyOverview(ctx) : Promise.resolve(null),
+    setupChecklistFor(ctx),
   ]);
 
   return (
@@ -65,6 +69,11 @@ export default async function DashboardPage({
             companyGrantCount={grantCount}
             importOpen={access === "deferred"}
             overview={overview}
+            setupCard={
+              setup ? (
+                <SetupChecklistCard companyId={ctx.companyId} companyName={ctx.company.short_name} checklist={setup.checklist} sampleDrafts={setup.sampleDrafts} />
+              ) : null
+            }
           />
         </CompanyFactsProvider>
       </CompanyBrandProvider>

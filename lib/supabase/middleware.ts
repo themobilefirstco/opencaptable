@@ -33,9 +33,13 @@ const getAllowedOrigins = () => {
   });
 };
 
+// The reminder unsubscribe endpoint is authorised by its signed link, and mail providers post to it
+// without an Origin (RFC 8058 one-click), so it skips the CSRF check like the token routes below.
+const UNSUBSCRIBE_PATH = "/api/email/unsubscribe";
+
 // Agent and cron routes authenticate with a bearer token (no cookies), so they are neither
 // CSRF-exposed nor in need of a Supabase session refresh.
-const AGENT_PATHS = ["/api/mcp", "/api/agent/", "/api/cron/", "/api/ops/"];
+const AGENT_PATHS = ["/api/mcp", "/api/agent/", "/api/cron/", "/api/ops/", UNSUBSCRIBE_PATH];
 
 // Form endpoints: posted by a page, never called as an API. A refused request gets a redirect to
 // /login with the reason, whatever the client (a browser that sends Origin: null without

@@ -45,6 +45,7 @@ import { strikeInputError } from "@/lib/strike-input";
 import { preselectedVesting, templateForTerms } from "@/lib/vesting-templates";
 import type { VestingApi } from "@/lib/vesting";
 import { VestingFields, vestingChoiceError, vestingRequestBody, type VestingChoice } from "@/components/admin/vesting-fields";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface AdminClientProps {
   user: User;
@@ -697,9 +698,10 @@ export function AdminClient({ user, profile, facts, isOwner = false, initialTab 
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               ) : members.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">
-                  No team members yet.
-                </p>
+                <EmptyState
+                  title="Nobody here yet"
+                  body="Invite your co-founders and admins first, then everyone with a grant. Each person sees only their own equity."
+                />
               ) : (
                 <div className="space-y-3">
                   {members.map((member) => (
@@ -1076,9 +1078,11 @@ export function AdminClient({ user, profile, facts, isOwner = false, initialTab 
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               ) : allocations.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">
-                  No equity allocations yet.
-                </p>
+                <EmptyState
+                  title="No grants on the cap table yet"
+                  body="Import the spreadsheet you already keep. Every row becomes a draft you check before it goes live."
+                  action={{ href: "/onboarding/import", label: "Import your cap table" }}
+                />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">

@@ -65,6 +65,8 @@ export const TENANT_RPCS = [
   // Invitations (lib/invitations.server.ts): declined less than 30 days ago? / decline one.
   "invite_declined_recently",
   "decline_invitation",
+  // Setup checklist (lib/setup/state.server.ts): step facts for one owner / admin, counts only.
+  "company_setup_state",
 ] as const;
 export type TenantRpc = (typeof TENANT_RPCS)[number];
 
