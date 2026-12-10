@@ -4,13 +4,15 @@
 // the numbered journal of operations, a form for each kind of operation, and the set-up
 // (accounts, classes, pools). Figures are fetched at run time for the signed-in admin; none live in
 // this bundle. Every posting goes through /api/admin/register/operations (one DB transaction).
+import { InfoHint } from "@/components/ui/info-hint";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INSTRUMENT_KINDS, INSTRUMENT_LABELS, type InstrumentKind } from "@/lib/instruments";
 import type { CapTable } from "@/lib/register/ledger";
+import { RegisterCapTable } from "./register-cap-table";
+import { RegisterOperationForm } from "./register-operation-form";
 import { RegisterReports } from "./register-reports";
 
 type Account = { id: string; account_number: number; display_name: string; kind: "individual" | "legal_entity"; email: string | null; user_id: string | null; archived_at: string | null };
@@ -39,7 +41,10 @@ export function RegisterPanel() {
   const [pools, setPools] = useState<Pool[]>([]);
   const [ops, setOps] = useState<Operation[]>([]);
   const [table, setTable] = useState<CapTable | null>(null);
-  const [cut, setCut] = useState<string>(`date=${today()}`);
+  const [date, setDate] = useState(today());
+  // "before=<operation id>" or "after=<operation id>"; empty reads the end of `date`.
+  const [around, setAround] = useState("");
+  const cut = around || `date=${date}`;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,6 +75,7 @@ export function RegisterPanel() {
   }, [reload]);
 
   const accountName = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, `${a.account_number}. ${a.display_name}`])), [accounts]);
+  const holderName = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a.display_name])), [accounts]);
   const classCode = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, c.code])), [classes]);
 
   const act = async (body: unknown, url = "/api/admin/register/operations", done = "Recorded.") => {
@@ -91,43 +97,25 @@ export function RegisterPanel() {
       {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-md border border-success/50 bg-success/5 p-3 text-sm">{notice}</p>}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Cap table from the register</CardTitle>
-          <CardDescription>
-            Holdings derived from posted operations. Pick a date, or the moment just before or after an operation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">On date</span>
-              <Input type="date" aria-label="Cap table date" defaultValue={today()} onChange={(e) => e.target.value && setCut(`date=${e.target.value}`)} className="w-44" />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Or around operation</span>
-              <select className="h-9 rounded-md border bg-background px-2" aria-label="Around operation" onChange={(e) => e.target.value && setCut(e.target.value)} defaultValue="">
-                <option value="">(choose)</option>
-                {ops.filter((o) => o.status === "posted").map((o) => (
-                  <optgroup key={o.id} label={`No. ${o.operation_number} ${o.kind} ${o.effective_date}`}>
-                    <option value={`before=${o.id}`}>Just before no. {o.operation_number}</option>
-                    <option value={`after=${o.id}`}>Just after no. {o.operation_number}</option>
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          </div>
-          {table && <CapTableView table={table} accountName={accountName} />}
-        </CardContent>
-      </Card>
+      <RegisterCapTable
+        table={table}
+        accountName={holderName}
+        operations={ops.filter((o) => o.status === "posted")}
+        date={date}
+        around={around}
+        loading={loading}
+        onDate={(d) => {
+          setDate(d);
+          setAround("");
+        }}
+        onAround={setAround}
+      />
 
-      <OperationForm accounts={accounts.filter((a) => !a.archived_at)} classes={classes} pools={pools} ops={ops} onSubmit={(operation, reason) => act({ action: "post", operation, reason })} />
+      <RegisterOperationForm accounts={accounts.filter((a) => !a.archived_at)} classes={classes} pools={pools} onSubmit={(operation, reason) => act({ action: "post", operation, reason })} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Registre des mouvements</CardTitle>
-          <CardDescription>Every operation in legal order. Nothing is edited or deleted: a mistake is fixed with a correction linked to the original.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Registre des mouvements <InfoHint text="Operations are never edited or deleted. A mistake is fixed with a correction linked to the original." /></CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto text-sm">
           <table className="w-full">
@@ -212,216 +200,6 @@ export function RegisterPanel() {
   );
 }
 
-function CapTableView({ table, accountName }: { table: CapTable; accountName: Record<string, string> }) {
-  // Only classes held on this date get a column (retired ones included while still held).
-  const shown = table.classes.filter((c) => c.quantity !== 0);
-  const byAccount = new Map<string, Record<string, number>>();
-  for (const h of table.holdings) byAccount.set(h.account_id, { ...(byAccount.get(h.account_id) ?? {}), [h.security_class_id]: h.quantity });
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <Stat label="Date" value={table.date} />
-        <Stat label="Through operation" value={table.through_operation ? `no. ${table.through_operation}` : "-"} />
-        <Stat label="Issued shares" value={num(table.issued_shares)} />
-        <Stat label="Fully diluted" value={num(table.fully_diluted)} />
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="p-1">Account</th>
-              {shown.map((c) => (
-                <th key={c.security_class_id} className="p-1 text-right" title={c.name}>
-                  {c.code}{c.retired ? " (retired)" : ""}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {[...byAccount.entries()].map(([acct, q]) => (
-              <tr key={acct} className="border-t">
-                <td className="p-1">{accountName[acct] ?? acct.slice(0, 8)}</td>
-                {shown.map((c) => (
-                  <td key={c.security_class_id} className="p-1 text-right font-mono">{q[c.security_class_id] ? num(q[c.security_class_id]) : ""}</td>
-                ))}
-              </tr>
-            ))}
-            <tr className="border-t font-medium">
-              <td className="p-1">Total</td>
-              {shown.map((c) => (
-                <td key={c.security_class_id} className="p-1 text-right font-mono">{num(c.quantity)}</td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      {table.pools.length > 0 && (
-        <table className="w-full">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr><th className="p-1">Pool</th><th className="p-1 text-right">Authorized</th><th className="p-1 text-right">Granted</th><th className="p-1 text-right">Exercised</th><th className="p-1 text-right">Returned</th><th className="p-1 text-right">Outstanding</th><th className="p-1 text-right" title="Never granted before the authorization expired">Lapsed</th><th className="p-1 text-right">Available</th></tr>
-          </thead>
-          <tbody>
-            {table.pools.map((p) => (
-              <tr key={p.pool_id} className="border-t">
-                <td className="p-1">{p.name}</td>
-                {[p.authorized, p.granted, p.exercised, p.returned, p.outstanding, p.lapsed, p.available].map((v, i) => (
-                  <td key={i} className="p-1 text-right font-mono">{num(v)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {table.undetermined.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Not in fully diluted (share count set at conversion): {table.undetermined.map((u) => `${num(u.quantity)} ${u.code}`).join(", ")}.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md border p-2">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="font-medium">{value}</div>
-    </div>
-  );
-}
-
-const KINDS = ["issuance", "transfer", "conversion", "exercise", "split", "cancellation"] as const;
-
-function OperationForm({ accounts, classes, pools, ops, onSubmit }: { accounts: Account[]; classes: SecClass[]; pools: Pool[]; ops: Operation[]; onSubmit: (op: Record<string, unknown>, reason?: string) => Promise<boolean> }) {
-  const [kind, setKind] = useState<(typeof KINDS)[number]>("issuance");
-  const [f, setF] = useState<Record<string, string>>({ effective_date: today(), rounding: "down" });
-  const [busy, setBusy] = useState(false);
-  const set = (k: string) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const n = (k: string) => (f[k] ? Number(f[k]) : undefined);
-  const pick = (k: string, label: string, list: { id: string; label: string }[]) => (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <select aria-label={label} value={f[k] ?? ""} onChange={set(k)} className="h-9 rounded-md border bg-background px-2">
-        <option value="">(choose)</option>
-        {list.map((x) => (
-          <option key={x.id} value={x.id}>{x.label}</option>
-        ))}
-      </select>
-    </label>
-  );
-  const field = (k: string, label: string, type = "text") => (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <Input aria-label={label} type={type} value={f[k] ?? ""} onChange={set(k)} className="w-44" />
-    </label>
-  );
-  const acc = accounts.map((a) => ({ id: a.id, label: `${a.account_number}. ${a.display_name}` }));
-  const cls = (filter?: (c: SecClass) => boolean) => classes.filter(filter ?? (() => true)).map((c) => ({ id: c.id, label: `${c.code} (${INSTRUMENT_LABELS[c.kind]})` }));
-  const poolList = pools.map((p) => ({ id: p.id, label: p.name }));
-
-  const build = (): Record<string, unknown> => {
-    const common = { kind, effective_date: f.effective_date, description: f.description || undefined, unit_price: n("unit_price"), source_document: f.source_document || undefined };
-    switch (kind) {
-      case "issuance":
-      case "cancellation":
-        return { ...common, lines: [{ account_id: f.account_id, security_class_id: f.class_id, quantity: n("quantity"), ...(f.pool_id ? { pool_id: f.pool_id } : {}) }] };
-      case "transfer":
-        return { ...common, from_account_id: f.account_id, to_account_id: f.to_account_id, security_class_id: f.class_id, quantity: n("quantity") };
-      case "conversion":
-      case "exercise":
-        return {
-          ...common,
-          from_class_id: f.class_id,
-          to_class_id: f.to_class_id,
-          ratio_numerator: n("ratio_numerator"),
-          ratio_denominator: n("ratio_denominator"),
-          rounding: f.rounding,
-          holders: [{ account_id: f.account_id, quantity: n("quantity"), ...(f.pool_id ? { pool_id: f.pool_id } : {}) }],
-          ...(kind === "exercise" ? { pending: f.pending === "yes", adjustment: f.adjustment === "yes" } : {}),
-        };
-      case "split":
-        return { ...common, security_class_id: f.class_id, ratio_numerator: n("ratio_numerator"), ratio_denominator: n("ratio_denominator"), rounding: f.rounding, nominal_value_after: n("nominal_value_after") };
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Record an operation</CardTitle>
-        <CardDescription>
-          You are the approver. All sides post together; the register refuses anything that would leave a holder negative on any date. It is inscribed in the accounts today; an earlier effective date needs a reason. {ops.length} operation{ops.length === 1 ? "" : "s"} shown.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <div className="flex flex-wrap gap-3 items-end">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Kind</span>
-            <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as (typeof KINDS)[number])} className="h-9 rounded-md border bg-background px-2">
-              {KINDS.map((k) => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          {field("effective_date", "Effective date", "date")}
-          {kind !== "split" && pick("account_id", kind === "transfer" ? "From account" : "Account", acc)}
-          {kind === "transfer" && pick("to_account_id", "To account", acc)}
-          {pick("class_id", kind === "conversion" || kind === "exercise" ? "From class" : "Class", cls(kind === "split" ? (c) => c.category === "share" : kind === "exercise" ? (c) => c.category === "right" : undefined))}
-          {(kind === "conversion" || kind === "exercise") && pick("to_class_id", "To class", cls((c) => c.category === "share"))}
-          {kind !== "split" && field("quantity", "Quantity", "number")}
-          {(kind === "conversion" || kind === "exercise" || kind === "split") && (
-            <>
-              {field("ratio_numerator", kind === "split" ? "New per" : "New shares", "number")}
-              {field("ratio_denominator", kind === "split" ? "old (ratio)" : "per unit(s)", "number")}
-              <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">Rounding</span>
-                <select aria-label="Rounding" value={f.rounding} onChange={set("rounding")} className="h-9 rounded-md border bg-background px-2">
-                  <option value="down">down</option>
-                  <option value="nearest">nearest</option>
-                  <option value="up">up</option>
-                </select>
-              </label>
-            </>
-          )}
-          {kind === "split" && field("nominal_value_after", "New nominal value", "number")}
-          {(kind === "issuance" || kind === "exercise" || kind === "cancellation") && poolList.length > 0 && pick("pool_id", "Pool (optional)", poolList)}
-          {kind === "exercise" && (
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Status</span>
-              <select aria-label="Exercise status" value={f.pending ?? "no"} onChange={set("pending")} className="h-9 rounded-md border bg-background px-2">
-                <option value="no">Completed (issue shares now)</option>
-                <option value="yes">Pending (proof not on file)</option>
-              </select>
-            </label>
-          )}
-          {kind === "exercise" && (
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Ratio</span>
-              <select aria-label="Exercise ratio" value={f.adjustment ?? "no"} onChange={set("adjustment")} className="h-9 rounded-md border bg-background px-2">
-                <option value="no">The right&apos;s terms on that date</option>
-                <option value="yes">An adjustment (give the reason)</option>
-              </select>
-            </label>
-          )}
-          {kind !== "split" && field("unit_price", "Price per unit (optional)", "number")}
-          {field("description", "Description")}
-          {field("source_document", "Source document")}
-          {field("reason", "Reason (backdated entry, adjustment)")}
-        </div>
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            if (await onSubmit(build(), f.reason || undefined)) setF({ effective_date: f.effective_date, rounding: "down" });
-            setBusy(false);
-          }}
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post operation"}
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
 function SetupCards({ accounts, classes, pools, act }: { accounts: Account[]; classes: SecClass[]; pools: Pool[]; act: (body: unknown, url?: string, done?: string) => Promise<boolean> }) {
   const [acc, setAcc] = useState<Record<string, string>>({ kind: "individual" });
   const [cls, setCls] = useState<Record<string, string>>({ kind: "ordinary_share", created_on: today() });
@@ -439,8 +217,7 @@ function SetupCards({ accounts, classes, pools, act }: { accounts: Account[]; cl
     <div className="grid gap-6 lg:grid-cols-3">
       <Card>
         <CardHeader>
-          <CardTitle>Accounts ({accounts.length})</CardTitle>
-          <CardDescription>Individuals or legal entities. No email or login needed; adding one never invites anyone.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Accounts ({accounts.length}) <InfoHint text="Individuals or legal entities. Adding an account never invites anyone." /></CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <select aria-label="Account kind" value={acc.kind} onChange={(e) => setAcc({ kind: e.target.value })} className="h-9 rounded-md border bg-background px-2">
@@ -477,8 +254,7 @@ function SetupCards({ accounts, classes, pools, act }: { accounts: Account[]; cl
 
       <Card>
         <CardHeader>
-          <CardTitle>Security classes ({classes.length})</CardTitle>
-          <CardDescription>Dated share classes and rights. A retired class stays in historical reports.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Security classes ({classes.length}) <InfoHint text="A retired class stays in historical reports." /></CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <div className="flex flex-wrap gap-2">
@@ -551,8 +327,7 @@ function SetupCards({ accounts, classes, pools, act }: { accounts: Account[]; cl
 
       <Card>
         <CardHeader>
-          <CardTitle>Pools ({pools.length})</CardTitle>
-          <CardDescription>Rights a general meeting authorized, with dated authorizations.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Pools ({pools.length}) <InfoHint text="Rights authorized by a general meeting." /></CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <div className="flex flex-wrap gap-2">
