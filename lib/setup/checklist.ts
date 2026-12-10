@@ -75,7 +75,7 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
     },
     secure: {
       title: "Secure your account",
-      detail: doneBy.secure ? "Second factor on." : "Face ID, Touch ID or an authenticator app. Needed before anything goes live.",
+      detail: doneBy.secure ? "Second factor on." : "A code from an authenticator app. Needed before anything goes live.",
       action: "Add a second factor",
     },
     apply: {

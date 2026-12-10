@@ -67,7 +67,7 @@ export const REMINDER_COPY: Record<ReminderKind, Copy> = {
     preheader: "Add a second factor and your drafts are ready to apply.",
     headline: () => "Your drafts are in. Lock the door.",
     lead: (c) => `Your ${c} cap table is drafted. It is waiting for a second factor on your account.`,
-    why: "It takes a minute with Face ID, Touch ID or an authenticator app, and it keeps your cap table yours even if someone gets into your inbox. Drafts expire a week after the import.",
+    why: "It takes a minute with an authenticator app, and it keeps your cap table yours even if someone gets into your inbox. Drafts expire a week after the import.",
     button: "Secure your account",
   },
   apply: {

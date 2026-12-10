@@ -255,7 +255,7 @@ export function ImportClient({
               {drafts.drafted.length} draft{drafts.drafted.length === 1 ? "" : "s"} ready. Add a second factor to review and apply them.
             </CardTitle>
             <CardDescription>
-              Nothing is applied yet and nothing is visible to employees. The second factor (Face ID, Touch ID or an authenticator app) protects your cap table.
+              Nothing is applied yet and nothing is visible to employees. The second factor (an authenticator app) protects your cap table.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
