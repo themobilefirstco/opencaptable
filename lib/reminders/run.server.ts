@@ -13,6 +13,7 @@ import { reminderActionUrl, renderReminder } from "./email";
 import { companyNameForEmail, firstNameOf } from "./names";
 import { unsubscribeOneClickUrl, unsubscribePageUrl } from "./unsubscribe";
 import { sendEmail } from "./send.server";
+import { isDisposableEmail } from "@/lib/disposable-email.server";
 
 export const REMINDER_FROM = "OpenCaptable <hello@mail.opencaptable.dev>";
 
@@ -34,7 +35,8 @@ export async function runReminders(opts: { dryRun?: boolean; now?: Date } = {}):
 
   const { data: rows, error } = await db.rpc("reminder_candidates");
   if (error) throw new Error(`reminder_candidates: ${error.code ?? "error"}`);
-  const candidates: CandidateRow[] = (rows ?? []).map((r) => ({
+  // Temporary-inbox addresses (abuse) never get email, even if an old account slipped through.
+  const candidates: CandidateRow[] = (rows ?? []).filter((r) => !isDisposableEmail(String(r.email ?? ""))).map((r) => ({
     userId: r.user_id,
     companyId: r.company_id,
     role: r.role,
