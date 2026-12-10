@@ -70,7 +70,7 @@ curl -s -X POST https://app.opencaptable.dev/api/agent/export_cap_table \
 
 ## Local setup
 
-Needs Node 20+, pnpm 10 and, for the local database, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) with Docker.
+Needs Node 22+ (24 recommended), pnpm 10 and, for the local database, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) with Docker.
 
 ```bash
 pnpm install
@@ -95,7 +95,7 @@ One company on your own Supabase project and Vercel account. About 30 minutes.
 
 ### Prerequisites
 
-- Node 20+ and pnpm 10 (`corepack enable`)
+- Node 22+ (24 recommended) and pnpm 10 (`corepack enable`)
 - The [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`brew install supabase/tap/supabase` or `npx supabase`)
 - A Supabase account (the free plan works) and a Vercel account
 - A domain or subdomain for the app, e.g. `equity.example.com` (optional: the Vercel URL works)
