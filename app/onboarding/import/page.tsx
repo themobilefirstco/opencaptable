@@ -3,10 +3,12 @@ import { pageContext } from "@/lib/viewer.server";
 import { ImportClient } from "./import-client";
 import { onboardingAccessFor } from "@/lib/onboarding.server";
 import { onboardingStepLabel } from "@/lib/auth-redirect";
+import { WhatWeRead } from "@/components/setup/import-options";
 
 export const dynamic = "force-dynamic";
 
-export default async function ImportPage() {
+export default async function ImportPage({ searchParams }: { searchParams: Promise<{ sample?: string }> }) {
+  const { sample } = await searchParams;
   const ctx = await pageContext("/onboarding/import");
   if (!ctx.adminRole) redirect("/dashboard");
   // Second factor later: an owner / admin who never enrolled one imports drafts while the company is
@@ -23,7 +25,8 @@ export default async function ImportPage() {
             Every row becomes a draft linked to your file. Check the totals, then apply. Nothing is visible to employees before that.
           </p>
         </div>
-        <ImportClient currency={ctx.company.currency} secondFactorPending={access === "deferred"} />
+        <WhatWeRead />
+        <ImportClient currency={ctx.company.currency} secondFactorPending={access === "deferred"} startWithSample={sample === "1"} />
       </div>
     </main>
   );

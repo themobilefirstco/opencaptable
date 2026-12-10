@@ -11,6 +11,7 @@ import { DocumentError } from "@/lib/documents.server";
 import { ImportError, fileKind, pdfRows, previewSheets, stageImportFile } from "@/lib/import/import.server";
 import { isOcfUpload, ocfUpload } from "@/lib/import/ocf.server";
 import { recordOnboardingEvent } from "@/lib/onboarding-events.server";
+import { isSampleStaging } from "@/lib/import/sample.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -53,8 +54,9 @@ export async function POST(request: Request) {
     const staging = await stageImportFile(db, src.fileName, src.bytes);
     if (kind === "sheet") {
       const sheets = await previewSheets(src);
-      await track(true, "sheet");
-      return NextResponse.json({ staging, kind, fileName: src.fileName, sheets });
+      const sample = isSampleStaging(staging);
+      await track(true, sample ? "sample" : "sheet");
+      return NextResponse.json({ staging, kind, fileName: src.fileName, sheets, sample });
     }
     const r = await pdfRows(db, src);
     await track(true, "pdf");

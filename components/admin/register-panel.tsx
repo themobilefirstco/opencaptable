@@ -14,6 +14,7 @@ import type { CapTable } from "@/lib/register/ledger";
 import { RegisterCapTable } from "./register-cap-table";
 import { RegisterOperationForm } from "./register-operation-form";
 import { RegisterReports } from "./register-reports";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Account = { id: string; account_number: number; display_name: string; kind: "individual" | "legal_entity"; email: string | null; user_id: string | null; archived_at: string | null };
 type SecClass = { id: string; code: string; name: string; kind: InstrumentKind; category: "share" | "right"; underlying_class_id: string | null; exercise_ratio_numerator: number | null; exercise_ratio_denominator: number | null; created_on: string; retired_on: string | null };
@@ -171,7 +172,14 @@ export function RegisterPanel() {
                 </tr>
               ))}
               {ops.length === 0 && (
-                <tr><td colSpan={7} className="p-2 text-muted-foreground">No operation yet.</td></tr>
+                <tr>
+                  <td colSpan={7} className="p-2">
+                    <EmptyState
+                      title="No operation recorded yet"
+                      body="Record an issuance or a transfer above, or have your AI app import the register. Grants from your import live in People."
+                    />
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

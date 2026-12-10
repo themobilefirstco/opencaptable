@@ -58,7 +58,7 @@ describe("Second factor later: a not-enrolled owner imports drafts at aal1", () 
     expect((await again.json()).company.id).toBe(state.companyId);
     const page = await call(jar, "/onboarding");
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain("Step 2 of 3: import");
+    expect(await page.text()).toContain("Step 2 of 5: import");
     expect((await call(jar, "/onboarding/import")).status).toBe(200);
     state.jar = jar;
   });
@@ -107,7 +107,7 @@ describe("Second factor later: a not-enrolled owner imports drafts at aal1", () 
     const mfa = await call(jar, "/mfa?next=%2Fadmin&from=onboarding");
     const html = await mfa.text();
     expect(html).toContain("Add a second factor to apply your drafts and open the admin. It protects your cap table.");
-    expect(html).toContain("Step 3 of 3: secure your account");
+    expect(html).toContain("Step 3 of 5: secure your account");
     // Other aal2-only surfaces: documents, agent tokens, exports, webhooks, recovery codes.
     expect((await call(jar, "/api/documents/00000000-0000-4000-8000-000000000000")).status).not.toBe(200);
     expect((await call(jar, "/api/mfa/recovery-codes", { method: "POST" })).status).toBe(403);

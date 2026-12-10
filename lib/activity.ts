@@ -54,6 +54,7 @@ export function viaLabel(via: string | null): string | null {
   if (via === "api") return "via the API";
   if (via === "admin-ui") return "from the admin page";
   if (via === "sign-in") return "at first sign-in";
+  if (via === "onboarding:sample") return "from the sample file";
   return `via ${via}`;
 }
 

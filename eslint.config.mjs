@@ -49,6 +49,8 @@ const eslintConfig = defineConfig([
       "lib/encrypt-existing.server.ts", // encryption backfill: lists company ids, then works through tenantDb per company
       "lib/webhooks/due.server.ts", // webhook cron: ids of companies with due deliveries (then tenantDb per company)
       "lib/register/import/expiry.server.ts", // ids of companies with expired import staging
+      "lib/reminders/run.server.ts", // setup reminders: step facts of founders across companies (no cap-table value)
+      "lib/reminders/preferences.server.ts", // a login's own reminder opt-out (identity only)
       "lib/**/*.test.ts",
     ],
     rules: {

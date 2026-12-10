@@ -218,6 +218,7 @@ export type Database = {
           name: string
           plan: "free" | "self_host"
           require_mfa: boolean
+          setup_completed_at: string | null
           short_name: string
         }
         Insert: {
@@ -229,6 +230,7 @@ export type Database = {
           name: string
           plan?: "free" | "self_host"
           require_mfa?: boolean
+          setup_completed_at?: string | null
           short_name: string
         }
         Update: {
@@ -240,6 +242,7 @@ export type Database = {
           name?: string
           plan?: "free" | "self_host"
           require_mfa?: boolean
+          setup_completed_at?: string | null
           short_name?: string
         }
         Relationships: []
@@ -897,6 +900,51 @@ export type Database = {
           user_agent?: string | null
           release?: string | null
           alerted?: boolean
+        }
+        Relationships: []
+      }
+      email_reminders: {
+        Row: {
+          id: string
+          company_id: string | null
+          user_id: string
+          kind: "import" | "secure" | "apply" | "invite"
+          sent_at: string
+          resend_id: string | null
+        }
+        Insert: {
+          id?: string
+          company_id?: string | null
+          user_id: string
+          kind: "import" | "secure" | "apply" | "invite"
+          sent_at?: string
+          resend_id?: string | null
+        }
+        Update: {
+          id?: string
+          company_id?: string | null
+          user_id?: string
+          kind?: "import" | "secure" | "apply" | "invite"
+          sent_at?: string
+          resend_id?: string | null
+        }
+        Relationships: []
+      }
+      email_preferences: {
+        Row: {
+          user_id: string
+          reminders_opt_out: boolean
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          reminders_opt_out?: boolean
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          reminders_opt_out?: boolean
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2006,6 +2054,31 @@ export type Database = {
           p_email: string
         }
         Returns: boolean
+      }
+      company_setup_state: {
+        Args: {
+          p_company: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      reminder_candidates: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_id: string
+          company_id: string
+          role: string
+          email: string
+          full_name: string | null
+          company_short_name: string
+          company_created_at: string
+          mfa_verified_at: string | null
+          real_drafts: number
+          first_draft_at: string | null
+          first_grant_at: string | null
+          invited: boolean
+          opted_out: boolean
+        }[]
       }
       decline_invitation: {
         Args: {

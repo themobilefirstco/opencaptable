@@ -92,10 +92,11 @@ export function confirmPagePath(params: URLSearchParams): string | null {
 }
 
 /** Onboarding steps, shared by /onboarding, /onboarding/import and /mfa so the labels never drift. */
-export const ONBOARDING_STEPS = { company: 1, import: 2, secure: 3 } as const;
-export const ONBOARDING_TOTAL = 3;
+/** Same five steps as the setup checklist (lib/setup/checklist.ts). */
+export const ONBOARDING_STEPS = { company: 1, import: 2, secure: 3, apply: 4, invite: 5 } as const;
+export const ONBOARDING_TOTAL = 5;
 export function onboardingStepLabel(step: keyof typeof ONBOARDING_STEPS): string {
-  const titles = { company: "your company", import: "import", secure: "secure your account" } as const;
+  const titles = { company: "your company", import: "import", secure: "secure your account", apply: "apply your drafts", invite: "invite your team" } as const;
   return `Step ${ONBOARDING_STEPS[step]} of ${ONBOARDING_TOTAL}: ${titles[step]}`;
 }
 

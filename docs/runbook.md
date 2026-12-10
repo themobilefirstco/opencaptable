@@ -117,6 +117,7 @@ OCT_TEST_LLM=1 pnpm test:isolation             # + one real PDF extraction (need
 | `tests/isolation/invite-limits.test.ts` | Temporary inbox addresses get no sign-in link for a new account and cannot create a company; an invite to another domain than the inviter's adds the member with no email; a new company's 11th same-domain invite of the day adds the member without an email; a parallel burst never passes the cap. Optional `OCT_TEST_ALERT_FILE` checks the operator alert |
 | `tests/isolation/signup-flow.test.ts` | Two new companies sign up, enroll TOTP, import an .xlsx, apply the drafts; holders see only their grant; zero cross-visibility; free AI cap |
 | `tests/isolation/mfa-later.test.ts` | Second factor later: a not-enrolled owner uploads and drafts for their own company at aal1, gets 403 on every `/api/admin/*` route and on apply; an owner with a factor at aal1 gets 403 on the import routes; holders 403 everywhere; another company's staging handle 404; the funnel events |
+| `tests/isolation/activation.test.ts` | Setup checklist on /onboarding and /dashboard follows real state; the template is the sample; sample drafts are labelled, never count as an import, cannot be applied (even at aal2) and are discarded in one click, only in their own company; the reminder cron needs its secret, its dry run returns ids and steps only and sends nothing; enabled (app with `REMINDERS_ENABLED=true` and `MAILPIT_API_URL`, `OCT_TEST_REMINDERS=1` here) one email per founder with the right step, unsubscribe headers and no figure, none to holders or opted-out founders; unsubscribe page and one-click; a set-up company is never a candidate. Needs `DB_URL` and `CRON_SECRET` exported |
 
 The register suites write through the app's codec in the test process: export the app's
 `DATA_ENCRYPTION_KEY` (and `HOSTED_MODE`, `CRON_SECRET`) in the shell that runs
@@ -367,6 +368,50 @@ never saw the QR code; `auth.audit_log_entries` keeps one `factor_in_progress` e
 select actor_id, count(*) filter (where payload->>'action' = 'factor_in_progress') as enrollments_started,
        min(created_at), max(created_at)
 from auth.audit_log_entries where created_at > now() - interval '7 days' group by 1;
+```
+
+## Setup reminders
+
+Founders who stop part way through setup get at most three short emails. The daily Vercel cron
+`/api/cron/reminders` (15:00 UTC, `vercel.json`, `CRON_SECRET`) reads `reminder_candidates()`: owners
+and admins (active members) of companies not set up yet, with step facts only (no cap-table value).
+The rules live in `lib/reminders/select.ts` (tested):
+
+| Step | Stuck when | For at least |
+|---|---|---|
+| `import` | company created, no real draft waiting, no grant | 24h after the company was created |
+| `secure` | real drafts waiting, no verified second factor | 24h after the first draft |
+| `apply` | second factor on, drafts not applied | 24h after drafts and factor |
+| `invite` | grants applied, nobody invited | 72h after the first grant |
+
+At most 3 per founder in total, 3 days apart, 2 for the same step; never a step already passed;
+one email per founder per run (the company stuck the longest); `REMINDERS_MAX_PER_RUN` per run
+(default 50). Never: holders, invitees, opted-out logins, companies set up
+(`companies.setup_completed_at`, set once by `company_setup_state` when every step is done), self-host.
+The fictional sample (`proposed_via = 'onboarding:sample'`) never counts as an import.
+
+- **Dry run is the default.** Unless `REMINDERS_ENABLED` is exactly `true`, the cron sends nothing and
+  returns who would be emailed (login ids and step). `?dryRun=1` forces a dry run.
+- Sent emails are logged in `public.email_reminders` (who, company, step, Resend id; no address, no
+  content). Opt-outs in `public.email_preferences`. Both service role only.
+- Every email has a signed unsubscribe link (`/unsubscribe`, HMAC keyed from `SECRETS_ENCRYPTION_KEY`,
+  no login) and `List-Unsubscribe` / `List-Unsubscribe-Post` (one-click, `/api/email/unsubscribe`,
+  exempt from the CSRF check). Rotating `SECRETS_ENCRYPTION_KEY` voids old links.
+- Preview the four emails: `node bin/preview-reminders.mjs /tmp/previews` (fictional data, sends nothing).
+
+Turn it on (production):
+
+1. `pnpm db:push` (migration `20261210120000_activation_reminders.sql`).
+2. Deploy with the cron in `vercel.json`; check one run in the logs: `[cron reminders] {"mode":"dry_run",...}`.
+   Call it by hand for the list: `curl -H "Authorization: Bearer $CRON_SECRET" https://app.opencaptable.dev/api/cron/reminders?dryRun=1`.
+3. Set `REMINDER_REPLY_TO` if replies should reach someone, then `REMINDERS_ENABLED=true` (Production) and redeploy.
+4. Stop: unset `REMINDERS_ENABLED` (or set `REMINDERS_MAX_PER_RUN=1` to slow it down).
+
+Who was emailed:
+
+```sql
+select kind, count(*), max(sent_at) from email_reminders group by 1;
+select count(*) from email_preferences where reminders_opt_out;
 ```
 
 ## Environment

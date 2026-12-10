@@ -19,6 +19,8 @@ import {
 } from "@/lib/import/columns";
 import { OcfStep, type OcfUpload } from "./ocf-step";
 import { reportError } from "@/lib/report-error";
+import { SAMPLE_FILE_NAME } from "@/lib/import/sample";
+import { SampleTag } from "@/components/setup/setup-checklist";
 
 type EquityType = GrantType;
 interface SheetPreview {
@@ -30,7 +32,7 @@ interface SheetPreview {
 }
 // `staging` is a handle to the uploaded bytes (not a document yet); `fileName` is the name just uploaded.
 type Upload =
-  | { kind: "sheet"; staging: string; fileName: string; sheets: SheetPreview[] }
+  | { kind: "sheet"; staging: string; fileName: string; sheets: SheetPreview[]; sample?: boolean }
   | { kind: "pdf"; staging: string; fileName: string; rows: ImportRow[]; totals: ImportTotals; model: string; notes: string | null; pages: number; strikeNote: string | null }
   | OcfUpload;
 interface DraftResult {
@@ -38,6 +40,8 @@ interface DraftResult {
   drafted: { line: number; change_id: string; summary: string }[];
   skipped: { line: number; problems: string[] }[];
   totals: ImportTotals;
+  /** Drafted from the unchanged fictional sample: labelled SAMPLE, never applied. */
+  sample?: boolean;
 }
 
 const num = (n: number) => new Intl.NumberFormat("en-US").format(n);
@@ -53,7 +57,16 @@ async function post<T>(url: string, body: unknown): Promise<T> {
  * `secondFactorPending`: the owner has not enrolled a second factor yet (company still empty). They
  * upload, preview and create drafts; applying waits until they add one on /mfa.
  */
-export function ImportClient({ currency, secondFactorPending = false }: { currency: string; secondFactorPending?: boolean }) {
+export function ImportClient({
+  currency,
+  secondFactorPending = false,
+  startWithSample = false,
+}: {
+  currency: string;
+  secondFactorPending?: boolean;
+  /** /onboarding/import?sample=1: load the fictional sample as if it had been uploaded. */
+  startWithSample?: boolean;
+}) {
   const [upload, setUpload] = useState<Upload | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setErrorState] = useState<string | null>(null);
@@ -79,6 +92,7 @@ export function ImportClient({ currency, secondFactorPending = false }: { curren
     setUpload(null);
     setDrafts(null);
     setApplied(null);
+    setDiscarded(null);
     const form = new FormData();
     form.append("file", file);
     try {
@@ -88,6 +102,43 @@ export function ImportClient({ currency, secondFactorPending = false }: { curren
       setUpload(d);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The sample is the template file itself, uploaded like any other file: the server recognises its
+  // bytes and labels everything drafted from it SAMPLE.
+  const trySample = async () => {
+    try {
+      const r = await fetch("/api/onboarding/template");
+      if (!r.ok) throw new Error("Could not load the sample file.");
+      const text = await r.text();
+      await onFile(new File([text], SAMPLE_FILE_NAME, { type: "text/csv" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load the sample file.");
+    }
+  };
+  const [sampleStarted, setSampleStarted] = useState(false);
+  useEffect(() => {
+    if (startWithSample && !sampleStarted) {
+      setSampleStarted(true);
+      void trySample();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWithSample, sampleStarted]);
+
+  const [discarded, setDiscarded] = useState<number | null>(null);
+  const discardSample = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const d = await post<{ discarded: number }>("/api/onboarding/sample", { action: "discard" });
+      setDiscarded(d.discarded);
+      setUpload(null);
+      setDrafts(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not discard the sample.");
     } finally {
       setBusy(false);
     }
@@ -128,6 +179,21 @@ export function ImportClient({ currency, secondFactorPending = false }: { curren
             onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
             className="text-sm"
           />
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>No file handy?</span>
+            <button type="button" onClick={trySample} disabled={busy} className="font-medium text-primary-text hover:underline disabled:opacity-50">
+              Try with sample data
+            </button>
+            <span aria-hidden>/</span>
+            <a href="/api/onboarding/template" download className="font-medium text-primary-text hover:underline">
+              Download the template
+            </a>
+          </div>
+          {discarded !== null && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Sample discarded{discarded > 0 ? ` (${discarded} draft${discarded === 1 ? "" : "s"})` : ""}. Upload your own file when ready.
+            </p>
+          )}
           {busy && !upload && (
             <p className="mt-3 text-sm text-muted-foreground flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" /> Reading the file...
@@ -138,11 +204,51 @@ export function ImportClient({ currency, secondFactorPending = false }: { curren
 
       {error && <p className="p-3 rounded-md bg-destructive/10 text-destructive text-sm">{error}</p>}
 
+      {upload?.kind === "sheet" && upload.sample && !drafts && (
+        <div className="flex items-start gap-2 rounded-xl border border-dashed border-status-warning bg-status-warning-light/60 p-3 text-sm">
+          <SampleTag className="mt-0.5" />
+          <p className="text-muted-foreground">
+            Fictional people and figures, to see how an import works. Drafts made from it are labelled SAMPLE and can never be applied.
+          </p>
+        </div>
+      )}
       {upload?.kind === "sheet" && !drafts && <SheetStep upload={upload} onDrafts={setDrafts} onError={setError} />}
       {upload?.kind === "pdf" && !drafts && <PdfStep upload={upload} onDrafts={setDrafts} onError={setError} />}
       {upload?.kind === "ocf" && !drafts && <OcfStep upload={upload} onDrafts={setDrafts} onError={setError} />}
 
-      {drafts && secondFactorPending && (
+      {drafts?.sample && (
+        <Card className="border-dashed border-status-warning">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <SampleTag /> {drafts.drafted.length} sample draft{drafts.drafted.length === 1 ? "" : "s"} created
+            </CardTitle>
+            <CardDescription>
+              That is your import: every row became a draft, checked against the totals, linked to its line. Sample drafts never go live. Discard
+              them, then upload your own file.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <Totals totals={drafts.totals} />
+            <ul className="max-h-48 overflow-auto rounded-md border divide-y">
+              {drafts.drafted.map((d) => (
+                <li key={d.change_id} className="px-3 py-1.5">
+                  <span className="text-muted-foreground">Line {d.line}:</span> {d.summary}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={discardSample} disabled={busy}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Discard sample, upload my file"}
+              </Button>
+              <Link href="/onboarding" className="inline-flex items-center px-3 text-sm text-primary-text underline">
+                Back to the checklist
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {drafts && !drafts.sample && secondFactorPending && (
         <Card>
           <CardHeader>
             <CardTitle>
@@ -166,7 +272,7 @@ export function ImportClient({ currency, secondFactorPending = false }: { curren
         </Card>
       )}
 
-      {drafts && !secondFactorPending && (
+      {drafts && !drafts.sample && !secondFactorPending && (
         <Card>
           <CardHeader>
             <CardTitle>3. Review and apply</CardTitle>

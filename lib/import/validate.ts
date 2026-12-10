@@ -63,7 +63,8 @@ export function grantArgsForRow(
     grant_date: row.grant_date,
     strike_price: strike,
     status: row.status,
-    document_id: doc.id,
+    // No stored document (the fictional sample, lib/import/sample.ts): cite the file by name instead.
+    ...(doc.id ? { document_id: doc.id } : { source_document: doc.file_name }),
     reason: `Imported from ${doc.file_name}, line ${row.line}`,
   };
   if (row.vesting_start_date) args.vesting_start_date = row.vesting_start_date;

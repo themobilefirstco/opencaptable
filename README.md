@@ -169,6 +169,10 @@ In the Supabase dashboard:
 | `ALERT_EMAIL` | Optional | Monitoring: who receives error alerts, comma-separated. |
 | `ALERT_FROM` | Optional | Monitoring: sender of error alerts. |
 | `ALERT_WEBHOOK_URL` | Optional | Monitoring: Slack-style incoming webhook for error alerts. |
+| `REMINDERS_ENABLED` | Hosted | true: the daily cron /api/cron/reminders emails founders stuck at a setup step (Resend). Anything else: dry run, nothing sent. |
+| `REMINDER_REPLY_TO` | Hosted | Reply-To of setup reminders. Set: the emails add a 'reply if you're stuck' line. |
+| `REMINDERS_MAX_PER_RUN` | Hosted | Most reminder emails per daily run (1 to 200). Default 50. |
+| `MAILPIT_API_URL` | Optional | Local tests only: send reminder emails to the local stack's Mailpit instead of Resend. Ignored on Vercel production. |
 
 `HOSTED_MODE`: leave it unset for a self-host. Unset means one company, access decided by
 `NEXT_PUBLIC_ALLOWED_EMAIL_DOMAINS` (who joins on first sign-in, empty = invite-only) and
