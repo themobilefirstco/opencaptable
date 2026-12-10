@@ -26,9 +26,16 @@ jobs:
         env:
           RECIPIENT: ${{ inputs.age_recipient }}
         run: |
-          if ! printf '%s' "$RECIPIENT" | grep -Eq '^age1[0-9a-z]{58}$'; then echo "Not an age public key"; exit 1; fi
-      - name: Install age
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+          # Classic X25519 (age1...) or post-quantum hybrid ML-KEM-768 + X25519 (age1pq1..., age 1.4 default).
+          if ! printf '%s' "$RECIPIENT" | grep -Eq '^age1(pq1[0-9a-z]{100,4000}|[0-9a-z]{58})$'; then echo "Not an age public key"; exit 1; fi
+      - name: Install age 1.4.0 (post-quantum recipients need 1.3+), pinned by checksum
+        run: |
+          set -euo pipefail
+          curl -sSL -o age.tgz https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tgz" | sha256sum -c -
+          tar -xzf age.tgz
+          sudo install -m 0755 age/age /usr/local/bin/age
+          age --version
       - name: Encrypt the key to the recipient
         env:
           KEY: ${{ secrets.DATA_ENCRYPTION_KEY }}
