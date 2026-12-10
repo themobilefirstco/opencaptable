@@ -1,0 +1,45 @@
+# One-time, owner-only: export DATA_ENCRYPTION_KEY encrypted to an age public key the owner holds.
+# The key never appears in plain text here: it is piped from the secret straight into age, and the
+# artifact is ciphertext only the holder of the matching age private key can open. The log shows a
+# short SHA-256 fingerprint of the key so the decrypted copy can be checked. Remove this workflow
+# after use.
+name: Key backup (owner only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      age_recipient:
+        description: "age public key (age1...) of the person keeping the backup"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: github.actor == 'theGoillot' && github.repository == 'themobilefirstco/opencaptable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the recipient
+        env:
+          RECIPIENT: ${{ inputs.age_recipient }}
+        run: |
+          if ! printf '%s' "$RECIPIENT" | grep -Eq '^age1[0-9a-z]{58}$'; then echo "Not an age public key"; exit 1; fi
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - name: Encrypt the key to the recipient
+        env:
+          KEY: ${{ secrets.DATA_ENCRYPTION_KEY }}
+          RECIPIENT: ${{ inputs.age_recipient }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY" ]; then echo "DATA_ENCRYPTION_KEY secret is empty"; exit 1; fi
+          printf '%s' "$KEY" | age -r "$RECIPIENT" -a -o opencaptable-data-key.age
+          echo "Key fingerprint (sha256, first 16 hex): $(printf '%s' "$KEY" | sha256sum | cut -c1-16)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opencaptable-data-key-age
+          path: opencaptable-data-key.age
+          retention-days: 1
